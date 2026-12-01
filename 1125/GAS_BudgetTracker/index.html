@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <meta charset="UTF-8">
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, "Malgun Gothic", sans-serif;
+      background: #f4f5f7;
+      padding: 16px;
+      color: #222;
+    }
+    .wrap { max-width: 520px; margin: 0 auto; }
+    h1 { font-size: 22px; text-align: center; margin: 8px 0 18px; }
+    .card {
+      background: #fff;
+      padding: 20px;
+      border-radius: 12px;
+      box-shadow: 0 2px 12px rgba(0,0,0,0.06);
+      margin-bottom: 16px;
+    }
+    h2 { font-size: 16px; margin: 0 0 12px; }
+    label { display: block; font-size: 13px; font-weight: 600; margin: 10px 0 4px; }
+    input, select {
+      width: 100%;
+      padding: 9px 11px;
+      font-size: 15px;
+      border: 1px solid #ccc;
+      border-radius: 8px;
+      font-family: inherit;
+    }
+    .row { display: flex; gap: 10px; }
+    .row > div { flex: 1; }
+    .types { display: flex; gap: 8px; }
+    .types label {
+      flex: 1;
+      margin: 0;
+      text-align: center;
+      padding: 9px;
+      border: 1px solid #ccc;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: 500;
+    }
+    .types input { display: none; }
+    .types input:checked + span { font-weight: 700; }
+    .types label.on-income { background: #e8f1ff; border-color: #2f6fed; color: #2f6fed; }
+    .types label.on-expense { background: #ffecec; border-color: #d33; color: #d33; }
+    button {
+      width: 100%;
+      margin-top: 16px;
+      padding: 11px;
+      font-size: 15px;
+      border: none;
+      border-radius: 8px;
+      background: #2f6fed;
+      color: #fff;
+      cursor: pointer;
+    }
+    button:disabled { background: #9db6f0; cursor: default; }
+    .msg { font-size: 13px; margin-top: 8px; min-height: 16px; }
+    .msg.err { color: #d33; }
+    .msg.ok { color: #1a8a3a; }
+
+    .month-bar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+    .month-bar button { width: auto; margin: 0; padding: 6px 12px; background: #eee; color: #333; }
+    .month-bar strong { font-size: 17px; }
+    .summary { display: flex; gap: 8px; text-align: center; }
+    .summary div { flex: 1; background: #f7f8fa; border-radius: 8px; padding: 10px 4px; }
+    .summary small { display: block; font-size: 12px; color: #777; }
+    .summary b { font-size: 15px; }
+    .inc { color: #2f6fed; }
+    .exp { color: #d33; }
+
+    ul { list-style: none; padding: 0; margin: 14px 0 0; }
+    li {
+      display: flex;
+      align-items: center;
+      padding: 10px 0;
+      border-top: 1px solid #eee;
+      font-size: 14px;
+    }
+    li .info { flex: 1; min-width: 0; }
+    li .info .item { font-weight: 600; }
+    li .info .sub { font-size: 12px; color: #888; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    li .amt { font-weight: 700; margin: 0 10px; white-space: nowrap; }
+    li .del {
+      width: auto; margin: 0; padding: 4px 8px;
+      font-size: 12px; background: #f1f1f1; color: #888;
+    }
+    .empty { text-align: center; color: #999; font-size: 14px; padding: 20px 0 6px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>가계부</h1>
+
+    <!-- 입력 -->
+    <div class="card">
+      <h2>내역 추가</h2>
+      <form id="form">
+        <label>구분</label>
+        <div class="types">
+          <label id="lblIncome"><input type="radio" name="type" value="수입"><span>수입</span></label>
+          <label id="lblExpense"><input type="radio" name="type" value="지출" checked><span>지출</span></label>
+        </div>
+
+        <div class="row">
+          <div>
+            <label for="date">날짜</label>
+            <input id="date" type="date" required>
+          </div>
+          <div>
+            <label for="amount">금액</label>
+            <input id="amount" type="number" min="1" step="1" inputmode="numeric" required>
+          </div>
+        </div>
+
+        <label for="item">항목</label>
+        <input id="item" type="text" placeholder="예: 점심, 월급" required>
+
+        <label for="memo">메모</label>
+        <input id="memo" type="text">
+
+        <button id="btn" type="submit">추가</button>
+        <div class="msg" id="msg"></div>
+      </form>
+    </div>
+
+    <!-- 월별 요약 -->
+    <div class="card">
+      <div class="month-bar">
+        <button id="prev" type="button">◀</button>
+        <strong id="monthLabel"></strong>
+        <button id="next" type="button">▶</button>
+      </div>
+      <div class="summary">
+        <div><small>수입</small><b class="inc" id="income">0</b></div>
+        <div><small>지출</small><b class="exp" id="expense">0</b></div>
+        <div><small>잔액</small><b id="balance">0</b></div>
+      </div>
+      <ul id="list"></ul>
+    </div>
+  </div>
+
+  <script>
+    const $ = function (id) { return document.getElementById(id); };
+    const won = function (n) { return n.toLocaleString('ko-KR') + '원'; };
+    const pad = function (n) { return String(n).padStart(2, '0'); };
+
+    const today = new Date();
+    let cur = { y: today.getFullYear(), m: today.getMonth() + 1 };
+
+    $('date').value = today.getFullYear() + '-' + pad(today.getMonth() + 1) + '-' + pad(today.getDate());
+
+    // 구분 버튼 색상
+    function paintTypes() {
+      const t = document.querySelector('input[name="type"]:checked').value;
+      $('lblIncome').className = t === '수입' ? 'on-income' : '';
+      $('lblExpense').className = t === '지출' ? 'on-expense' : '';
+    }
+    document.querySelectorAll('input[name="type"]').forEach(function (r) {
+      r.addEventListener('change', paintTypes);
+    });
+    paintTypes();
+
+    function monthKey() { return cur.y + '-' + pad(cur.m); }
+
+    function escapeHtml(s) {
+      return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+      });
+    }
+
+    function load() {
+      $('monthLabel').textContent = cur.y + '년 ' + cur.m + '월';
+      $('list').innerHTML = '<li class="empty">불러오는 중...</li>';
+      google.script.run
+        .withSuccessHandler(render)
+        .withFailureHandler(function (e) {
+          $('list').innerHTML = '<li class="empty">오류: ' + escapeHtml(e.message) + '</li>';
+        })
+        .getMonthData(monthKey());
+    }
+
+    function render(d) {
+      $('income').textContent = won(d.income);
+      $('expense').textContent = won(d.expense);
+      $('balance').textContent = won(d.balance);
+      $('balance').className = d.balance < 0 ? 'exp' : '';
+
+      if (!d.entries.length) {
+        $('list').innerHTML = '<li class="empty">내역이 없습니다.</li>';
+        return;
+      }
+      $('list').innerHTML = d.entries.map(function (e, i) {
+        const cls = e.type === '수입' ? 'inc' : 'exp';
+        const sign = e.type === '수입' ? '+' : '-';
+        return '<li>' +
+          '<div class="info"><div class="item">' + escapeHtml(e.item) + '</div>' +
+          '<div class="sub">' + e.date.slice(5) + (e.memo ? ' · ' + escapeHtml(e.memo) : '') + '</div></div>' +
+          '<span class="amt ' + cls + '">' + sign + won(e.amount) + '</span>' +
+          '<button class="del" data-i="' + i + '">삭제</button>' +
+          '</li>';
+      }).join('');
+
+      document.querySelectorAll('.del').forEach(function (b) {
+        b.addEventListener('click', function () {
+          const e = d.entries[b.dataset.i];
+          if (!confirm(e.item + ' ' + won(e.amount) + ' 내역을 삭제할까요?')) return;
+          b.disabled = true;
+          google.script.run
+            .withSuccessHandler(load)
+            .withFailureHandler(function (err) { b.disabled = false; alert(err.message); })
+            .deleteEntry(e.row, { date: e.date, item: e.item, amount: e.amount });
+        });
+      });
+    }
+
+    $('prev').addEventListener('click', function () {
+      cur.m--; if (cur.m < 1) { cur.m = 12; cur.y--; } load();
+    });
+    $('next').addEventListener('click', function () {
+      cur.m++; if (cur.m > 12) { cur.m = 1; cur.y++; } load();
+    });
+
+    $('form').addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      const msg = $('msg');
+      msg.textContent = ''; msg.className = 'msg';
+
+      const data = {
+        type: document.querySelector('input[name="type"]:checked').value,
+        date: $('date').value,
+        item: $('item').value.trim(),
+        amount: Number($('amount').value),
+        memo: $('memo').value.trim()
+      };
+      if (!data.date || !data.item || !(data.amount > 0)) {
+        msg.textContent = '날짜, 항목, 금액을 입력해 주세요.';
+        msg.className = 'msg err';
+        return;
+      }
+
+      $('btn').disabled = true;
+      google.script.run
+        .withSuccessHandler(function () {
+          $('btn').disabled = false;
+          $('item').value = ''; $('amount').value = ''; $('memo').value = '';
+          msg.textContent = '추가했습니다.'; msg.className = 'msg ok';
+          // 입력한 날짜의 달로 이동해서 새로고침
+          const p = data.date.split('-');
+          cur = { y: Number(p[0]), m: Number(p[1]) };
+          load();
+        })
+        .withFailureHandler(function (e) {
+          $('btn').disabled = false;
+          msg.textContent = '오류: ' + e.message; msg.className = 'msg err';
+        })
+        .addEntry(data);
+    });
+
+    load();
+  </script>
+</body>
+</html>

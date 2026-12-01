@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <meta charset="UTF-8">
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, "Malgun Gothic", sans-serif;
+      background: #f4f5f7;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+      padding: 16px;
+    }
+    .card {
+      background: #fff;
+      width: 100%;
+      max-width: 420px;
+      padding: 28px 24px;
+      border-radius: 12px;
+      box-shadow: 0 2px 12px rgba(0,0,0,0.08);
+    }
+    h1 { font-size: 20px; margin: 0 0 20px; text-align: center; }
+    label { display: block; font-size: 14px; margin: 14px 0 6px; font-weight: 600; }
+    input, textarea {
+      width: 100%;
+      padding: 10px 12px;
+      font-size: 15px;
+      border: 1px solid #ccc;
+      border-radius: 8px;
+      font-family: inherit;
+    }
+    textarea { resize: vertical; min-height: 90px; }
+    button {
+      width: 100%;
+      margin-top: 22px;
+      padding: 12px;
+      font-size: 16px;
+      border: none;
+      border-radius: 8px;
+      background: #2f6fed;
+      color: #fff;
+      cursor: pointer;
+    }
+    button:disabled { background: #9db6f0; cursor: default; }
+    .error { color: #d33; font-size: 13px; margin-top: 10px; min-height: 16px; }
+    .done { text-align: center; font-size: 18px; padding: 40px 0; display: none; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>11월 25일 저녁 신청 받기</h1>
+
+    <form id="form">
+      <label for="name">이름</label>
+      <input id="name" type="text" required>
+
+      <label for="food">음식</label>
+      <input id="food" type="text" required>
+
+      <label for="message">하고 싶은 말</label>
+      <textarea id="message"></textarea>
+
+      <button id="btn" type="submit">확인</button>
+      <div class="error" id="error"></div>
+    </form>
+
+    <div class="done" id="done">답장 감사합니다.</div>
+  </div>
+
+  <script>
+    const form = document.getElementById('form');
+    const btn = document.getElementById('btn');
+    const errorEl = document.getElementById('error');
+
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      errorEl.textContent = '';
+
+      const data = {
+        name: document.getElementById('name').value.trim(),
+        food: document.getElementById('food').value.trim(),
+        message: document.getElementById('message').value.trim()
+      };
+
+      if (!data.name || !data.food) {
+        errorEl.textContent = '이름과 음식을 입력해 주세요.';
+        return;
+      }
+
+      btn.disabled = true;
+      btn.textContent = '전송 중...';
+
+      google.script.run
+        .withSuccessHandler(function () {
+          form.style.display = 'none';
+          document.getElementById('done').style.display = 'block';
+        })
+        .withFailureHandler(function (err) {
+          btn.disabled = false;
+          btn.textContent = '확인';
+          errorEl.textContent = '오류: ' + err.message;
+        })
+        .submitForm(data);
+    });
+  </script>
+</body>
+</html>
